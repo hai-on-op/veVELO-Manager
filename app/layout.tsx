@@ -7,6 +7,8 @@ import { Suspense } from "react"
 import { SidebarNavigation } from "@/components/sidebar-navigation"
 import { PageHeader } from "@/components/page-header"
 import "./globals.css"
+import "@rainbow-me/rainbowkit/styles.css"
+import { Web3Provider } from "@/components/web3-provider"
 
 export const metadata: Metadata = {
   title: "haiVELO Ops — veVELO Operations Hub",
@@ -22,16 +24,18 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className={`font-sans ${GeistSans.variable} ${GeistMono.variable}`}>
-        <div className="flex min-h-screen">
-          <SidebarNavigation />
-          <div className="flex-1 flex flex-col">
-            <PageHeader />
-            <main className="flex-1 mt-6">
-              <Suspense fallback={null}>{children}</Suspense>
-            </main>
+        <Web3Provider>
+          <div className="flex min-h-screen">
+            <SidebarNavigation />
+            <div className="flex-1 flex flex-col">
+              <PageHeader />
+              <main className="flex-1 mt-6">
+                <Suspense fallback={null}>{children}</Suspense>
+              </main>
+            </div>
           </div>
-        </div>
-        <Analytics />
+          <Analytics />
+        </Web3Provider>
       </body>
     </html>
   )

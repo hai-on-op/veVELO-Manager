@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
+import { ConnectButton } from "@rainbow-me/rainbowkit"
 import { Navigation } from "./navigation"
 
 const pageConfig = {
@@ -59,7 +60,7 @@ export function Header() {
             <Button variant="outline" size="sm">
               Contracts
             </Button>
-            <Button size="sm">Connect Wallet</Button>
+            <ConnectButton accountStatus={{ smallScreen: "avatar", largeScreen: "full" }} chainStatus={{ smallScreen: "icon", largeScreen: "full" }} showBalance={false} />
           </div>
         </div>
         <Navigation />

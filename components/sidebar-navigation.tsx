@@ -4,6 +4,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { ConnectButton } from "@rainbow-me/rainbowkit"
+import { useAccount } from "wagmi"
 
 const navigationItems = [
   { href: "/", label: "Overview", description: "Dashboard & operations hub" },
@@ -18,6 +20,7 @@ const navigationItems = [
 
 export function SidebarNavigation() {
   const pathname = usePathname()
+  const { address, isConnected } = useAccount()
 
   return (
     <div className="w-64 min-h-screen bg-card border-r border-border flex flex-col">
@@ -50,15 +53,23 @@ export function SidebarNavigation() {
       </nav>
 
       <div className="p-4 border-t border-border space-y-3">
-        <Button className="w-full" size="sm">
-          Connect Wallet
-        </Button>
+        <div className="w-full">
+          <ConnectButton
+            accountStatus={{ smallScreen: "avatar", largeScreen: "address" }}
+            chainStatus={{ smallScreen: "icon", largeScreen: "icon" }}
+            showBalance={false}
+          />
+        </div>
 
         <div className="flex items-center gap-2 text-sm">
-          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-          <span className="text-muted-foreground">Connected</span>
+          <div className={cn("w-2 h-2 rounded-full", isConnected ? "bg-green-500" : "bg-muted")}></div>
+          <span className="text-muted-foreground">{isConnected ? "Connected" : "Disconnected"}</span>
         </div>
-        <p className="text-xs text-muted-foreground font-mono">0xE0A...ABCD</p>
+        {isConnected && (
+          <p className="text-xs text-muted-foreground font-mono">
+            {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : ""}
+          </p>
+        )}
       </div>
     </div>
   )
