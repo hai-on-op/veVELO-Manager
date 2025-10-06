@@ -2,12 +2,17 @@
 
 import { useState, useEffect } from "react"
 
+export interface AppContracts {
+  veNFTManager?: `0x${string}`
+}
+
 export interface ContractConfig {
   voter: string
   rewardsDistributor: string
   rootVotingRewardsFactory: string
   rootMessageBridge: string
   network: string
+  contracts: AppContracts
 }
 
 const DEFAULT_CONFIG: ContractConfig = {
@@ -16,6 +21,9 @@ const DEFAULT_CONFIG: ContractConfig = {
   rootVotingRewardsFactory: "0x7dc9fd82f91B36f16A89f4Fb2F",
   rootMessageBridge: "0x278761576f45472bdd721eaca1937ce159c011",
   network: "OP Mainnet",
+  contracts: {
+    veNFTManager: (process.env.NEXT_PUBLIC_VE_MANAGER as `0x${string}` | undefined) ?? undefined,
+  },
 }
 
 const STORAGE_KEY = "haivelo-contract-config"
