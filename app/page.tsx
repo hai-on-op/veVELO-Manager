@@ -1,6 +1,14 @@
+"use client"
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useAccount } from "wagmi"
+import { ManagerRoleBadge } from "@/components/manager-role-badge"
+import { useIsApproved } from "@/hooks/use-is-approved"
 
 export default function OverviewPage() {
+  const { address: connectedAddress } = useAccount()
+  const managerAddress = process.env.NEXT_PUBLIC_VE_MANAGER as `0x${string}` | undefined
+  const { isApproved } = useIsApproved({ managerAddress })
   return (
     <div className="container mx-auto px-6 py-6">
       <div className="grid gap-6">
@@ -11,7 +19,10 @@ export default function OverviewPage() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Connected EOA</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="font-mono text-sm">0xE0A...ABCD</p>
+              <div className="flex items-center gap-2">
+                <p className="font-mono text-sm">{connectedAddress ?? "Not connected"}</p>
+                <ManagerRoleBadge managerAddress={managerAddress} account={connectedAddress as `0x${string}` | undefined} />
+              </div>
             </CardContent>
           </Card>
           <Card>
@@ -19,7 +30,7 @@ export default function OverviewPage() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Manager Contract (target)</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="font-mono text-sm">0x7F4735237c41F785A7d1A5e3BCFa3D4A3</p>
+              <p className="font-mono text-sm">{managerAddress ?? "Not set"}</p>
             </CardContent>
           </Card>
         </div>
@@ -58,7 +69,7 @@ export default function OverviewPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center gap-3">
-              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+              <div className={`w-2 h-2 ${isApproved ? "bg-green-500" : "bg-orange-500"} rounded-full`}></div>
               <span className="text-sm">1) Approve 0.01 WETH for Superchain vote/claim (RootMessageBridge)</span>
             </div>
             <div className="flex items-center gap-3">
