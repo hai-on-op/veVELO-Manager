@@ -7,16 +7,55 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useIsApproved } from "@/hooks/use-is-approved"
 import { useApproveSuperchainAllowance } from "@/hooks/use-approve-superchain"
+import { useSuperchainRecipients } from "@/hooks/use-superchain-recipients"
+import { useSetSuperchainRecipient } from "@/hooks/use-set-superchain-recipient"
 
 export default function SuperchainSetupPage() {
-  const [chainId, setChainId] = useState("123")
-  const [recipientAddress, setRecipientAddress] = useState("0xEOArecipient")
+  // Add-new row state
+  const [newChainId, setNewChainId] = useState("")
+  const [newRecipient, setNewRecipient] = useState("")
+  const [addMode, setAddMode] = useState(false)
+  // Edit-existing row state
+  const [editingChainId, setEditingChainId] = useState<string | null>(null)
+  const [editingRecipient, setEditingRecipient] = useState("")
   const managerAddress = process.env.NEXT_PUBLIC_VE_MANAGER as `0x${string}` | undefined
   const { isApproved, rootMessageBridge, weth } = useIsApproved({ managerAddress })
   const approveMutation = useApproveSuperchainAllowance(managerAddress)
+  const { data: superchainRecipients } = useSuperchainRecipients(managerAddress)
+  const setRecipientMutation = useSetSuperchainRecipient(managerAddress)
 
-  const addNetwork = () => {
-    // Add network functionality
+  const startAddNetwork = () => {
+    setAddMode(true)
+    setNewChainId("")
+    setNewRecipient("")
+  }
+
+  const cancelAddNetwork = () => {
+    setAddMode(false)
+    setNewChainId("")
+    setNewRecipient("")
+  }
+
+  const onSetNew = async () => {
+    if (!newChainId || !newRecipient) return
+    await setRecipientMutation.mutateAsync({ chainId: newChainId, recipient: newRecipient as `0x${string}` })
+    cancelAddNetwork()
+  }
+
+  const startEdit = (chainId: string, currentRecipient: `0x${string}`) => {
+    setEditingChainId(chainId)
+    setEditingRecipient(currentRecipient)
+  }
+
+  const cancelEdit = () => {
+    setEditingChainId(null)
+    setEditingRecipient("")
+  }
+
+  const onSetEdit = async () => {
+    if (!editingChainId || !editingRecipient) return
+    await setRecipientMutation.mutateAsync({ chainId: editingChainId, recipient: editingRecipient as `0x${string}` })
+    cancelEdit()
   }
 
   return (
@@ -58,38 +97,101 @@ export default function SuperchainSetupPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="p-4 bg-muted/30 rounded-lg space-y-2">
-            <p className="text-sm font-mono">target: RootVotingRewardsFactory (0x7dc9fd82f91B36f16A89f4Fb2F)</p>
+            <p className="text-sm font-mono">target: VeNFTManager ({managerAddress ?? "loading..."})</p>
             <p className="text-sm font-mono">
-              fn: setRecipient(bytes32 chainId, address recipient) • selector 0xdd6e7b0c
+              fn: setSuperchainRecipient(uint256 chainId, address recipient)
             </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="chainId">Chain ID / Network</Label>
-              <Input
-                id="chainId"
-                value={chainId}
-                onChange={(e) => setChainId(e.target.value)}
-                className="font-mono text-sm"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="recipient">Recipient EOA</Label>
-              <Input
-                id="recipient"
-                value={recipientAddress}
-                onChange={(e) => setRecipientAddress(e.target.value)}
-                className="font-mono text-sm"
-              />
+            <div className="pt-2 space-y-2">
+              <p className="text-xs text-muted-foreground">Current assignments:</p>
+              {(!superchainRecipients || superchainRecipients.length === 0) && (
+                <p className="text-sm text-muted-foreground">No assignments yet.</p>
+              )}
+              <div className="space-y-2">
+                {superchainRecipients && superchainRecipients.map((entry) => (
+                  <div key={entry.chainId} className="flex items-center gap-3">
+                    <div className="text-sm font-mono flex-1">
+                      chainId {entry.chainId} → {editingChainId === entry.chainId ? (
+                        <span className="inline-flex items-center gap-2">
+                          <Input
+                            value={editingRecipient}
+                            onChange={(e) => setEditingRecipient(e.target.value)}
+                            className="font-mono text-xs w-[360px]"
+                          />
+                        </span>
+                      ) : (
+                        <span>{entry.recipientEOA}</span>
+                      )}
+                    </div>
+                    {editingChainId === entry.chainId ? (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={cancelEdit}
+                          disabled={setRecipientMutation.isPending}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={onSetEdit}
+                          disabled={setRecipientMutation.isPending || !editingRecipient}
+                        >
+                          {setRecipientMutation.isPending ? "Setting..." : "Set"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => startEdit(entry.chainId, entry.recipientEOA)}
+                      >
+                        Change
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
           <div className="flex items-center justify-between">
-            <Button variant="ghost" size="sm" onClick={addNetwork}>
-              + Add network
-            </Button>
-            <Button>Set Recipient</Button>
+            {!addMode ? (
+              <Button variant="ghost" size="sm" onClick={startAddNetwork}>
+                + Add network
+              </Button>
+            ) : (
+              <div className="w-full flex flex-col gap-2">
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="newChainId">Chain ID / Network</Label>
+                    <Input
+                      id="newChainId"
+                      value={newChainId}
+                      onChange={(e) => setNewChainId(e.target.value)}
+                      className="font-mono text-sm"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="newRecipient">Recipient EOA</Label>
+                    <Input
+                      id="newRecipient"
+                      value={newRecipient}
+                      onChange={(e) => setNewRecipient(e.target.value)}
+                      className="font-mono text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <Button size="sm" variant="outline" onClick={cancelAddNetwork} disabled={setRecipientMutation.isPending}>
+                    Cancel
+                  </Button>
+                  <Button size="sm" onClick={onSetNew} disabled={setRecipientMutation.isPending || !newChainId || !newRecipient}>
+                    {setRecipientMutation.isPending ? "Setting..." : "Set"}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

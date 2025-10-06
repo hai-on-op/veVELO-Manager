@@ -4,11 +4,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAccount } from "wagmi"
 import { ManagerRoleBadge } from "@/components/manager-role-badge"
 import { useIsApproved } from "@/hooks/use-is-approved"
+import { useSuperchainRecipients } from "@/hooks/use-superchain-recipients"
 
 export default function OverviewPage() {
   const { address: connectedAddress } = useAccount()
   const managerAddress = process.env.NEXT_PUBLIC_VE_MANAGER as `0x${string}` | undefined
   const { isApproved } = useIsApproved({ managerAddress })
+  const { data: superchainRecipients } = useSuperchainRecipients(managerAddress)
+  const hasRecipient = (superchainRecipients?.length ?? 0) > 0
   return (
     <div className="container mx-auto px-6 py-6">
       <div className="grid gap-6">
@@ -73,7 +76,7 @@ export default function OverviewPage() {
               <span className="text-sm">1) Approve 0.01 WETH for Superchain vote/claim (RootMessageBridge)</span>
             </div>
             <div className="flex items-center gap-3">
-              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+              <div className={`w-2 h-2 ${hasRecipient ? "bg-green-500" : "bg-orange-500"} rounded-full`}></div>
               <span className="text-sm">
                 2) Assign Superchain EOA recipient (RootVotingRewardsFactory.setRecipient)
               </span>
