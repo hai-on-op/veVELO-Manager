@@ -1,7 +1,8 @@
 "use client"
 
 import { useMemo } from "react"
-import { useReadContract } from "wagmi"
+import { usePublicClient } from "wagmi"
+import { useQuery } from "@tanstack/react-query"
 import VeNFTManager from "@/abis/VeNFTManager.json"
 import ERC20 from "@/abis/ERC20.json"
 
@@ -15,49 +16,44 @@ interface UseIsApprovedParams {
 const DEFAULT_MINIMUM_WEI = 10n ** 15n
 
 export function useIsApproved({ managerAddress, wethAddress, minimumWei = DEFAULT_MINIMUM_WEI }: UseIsApprovedParams) {
-  const { data: rootMessageBridge } = useReadContract({
-    abi: VeNFTManager as any,
-    address: managerAddress,
-    functionName: "rootMessageBridge",
-    query: { enabled: !!managerAddress },
-  })
+  const client = usePublicClient()
 
-  const { data: managerWeth } = useReadContract({
-    abi: VeNFTManager as any,
-    address: managerAddress,
-    functionName: "WETH",
-    query: { enabled: !!managerAddress },
-  })
+  const { data } = useQuery({
+    queryKey: ["isApproved", managerAddress, wethAddress],
+    enabled: !!client && !!managerAddress,
+    queryFn: async () => {
+      if (!client || !managerAddress) return { allowance: 0n, rootMessageBridge: undefined as `0x${string}` | undefined, weth: undefined as `0x${string}` | undefined }
 
-  const { data: allowance } = useReadContract({
-    abi: ERC20 as any,
-    address: (wethAddress ?? (managerWeth as `0x${string}` | undefined)),
-    functionName: "allowance",
-    args: managerAddress && typeof rootMessageBridge === "string" ? [managerAddress, rootMessageBridge] : undefined,
-    query: {
-      enabled:
-        (!!wethAddress || typeof managerWeth === "string") &&
-        !!managerAddress &&
-        typeof rootMessageBridge === "string",
+      const [rootMessageBridge, weth] = await Promise.all([
+        client.readContract({ address: managerAddress, abi: VeNFTManager as any, functionName: "rootMessageBridge", args: [] }) as Promise<`0x${string}`>,
+        (async () => {
+          if (wethAddress) return wethAddress
+          const w = await client.readContract({ address: managerAddress, abi: VeNFTManager as any, functionName: "WETH", args: [] })
+          return w as `0x${string}`
+        })(),
+      ])
+
+      const allowance = (await client.readContract({ address: weth, abi: ERC20 as any, functionName: "allowance", args: [managerAddress, rootMessageBridge] })) as bigint
+
+      return { allowance, rootMessageBridge, weth }
     },
   })
 
+  const allowance = data?.allowance
+  const rootMessageBridge = data?.rootMessageBridge
+  const weth = data?.weth
+
   const isApproved = useMemo(() => {
-    if (!allowance) return false
+    if (allowance === undefined) return false
     try {
-      const value = BigInt(allowance as unknown as string | bigint)
+      const value = BigInt(allowance)
       return value >= minimumWei
     } catch {
       return false
     }
   }, [allowance, minimumWei])
 
-  return {
-    isApproved,
-    allowance: allowance as bigint | undefined,
-    rootMessageBridge: rootMessageBridge as `0x${string}` | undefined,
-    weth: (wethAddress ?? (managerWeth as `0x${string}` | undefined)),
-  }
+  return { isApproved, allowance, rootMessageBridge, weth }
 }
 
 
