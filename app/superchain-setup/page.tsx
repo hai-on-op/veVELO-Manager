@@ -5,15 +5,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useIsApproved } from "@/hooks/use-is-approved"
+import { useApproveSuperchainAllowance } from "@/hooks/use-approve-superchain"
 
 export default function SuperchainSetupPage() {
-  const [approvalStatus, setApprovalStatus] = useState<"approved" | "pending">("pending")
   const [chainId, setChainId] = useState("123")
   const [recipientAddress, setRecipientAddress] = useState("0xEOArecipient")
-
-  const handleApprove = () => {
-    setApprovalStatus("approved")
-  }
+  const managerAddress = process.env.NEXT_PUBLIC_VE_MANAGER as `0x${string}` | undefined
+  const { isApproved, rootMessageBridge, weth } = useIsApproved({ managerAddress })
+  const approveMutation = useApproveSuperchainAllowance(managerAddress)
 
   const addNetwork = () => {
     // Add network functionality
@@ -28,21 +28,25 @@ export default function SuperchainSetupPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="p-4 bg-muted/30 rounded-lg space-y-2">
-            <p className="text-sm font-mono">target: RootMessageBridge (0x278761576f45472bdd721eaca1937ce159c011)</p>
+            <p className="text-sm font-mono">target: RootMessageBridge ({rootMessageBridge ?? "loading..."})</p>
+            <p className="text-sm font-mono">token: WETH ({weth ?? "loading..."})</p>
             <p className="text-sm font-mono">action: ERC20(WETH).approve(bridge, 0.01e18)</p>
           </div>
 
           <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">If WETH already approved, display green confirmation.</p>
-            <div className="flex gap-2">
-              <Button
-                variant={approvalStatus === "approved" ? "secondary" : "default"}
-                onClick={handleApprove}
-                disabled={approvalStatus === "approved"}
-              >
-                {approvalStatus === "approved" ? "Approved" : "Approve"}
-              </Button>
-            </div>
+            <div />
+            {isApproved ? (
+              <div className="flex items-center gap-2 text-green-600">
+                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                <span className="text-sm">Approved</span>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Button onClick={() => approveMutation.mutate()} disabled={approveMutation.isPending}>
+                  {approveMutation.isPending ? "Approving..." : "Approve"}
+                </Button>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
