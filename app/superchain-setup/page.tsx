@@ -9,6 +9,9 @@ import { useIsApproved } from "@/hooks/use-is-approved"
 import { useApproveSuperchainAllowance } from "@/hooks/use-approve-superchain"
 import { useSuperchainRecipients } from "@/hooks/use-superchain-recipients"
 import { useSetSuperchainRecipient } from "@/hooks/use-set-superchain-recipient"
+import { useOwnedVeNFTs } from "@/hooks/use-owned-venfts"
+import { useVeNFTApproval } from "@/hooks/use-venft-approval"
+import { useDepositVeNFTs } from "@/hooks/use-deposit-venfts"
 
 export default function SuperchainSetupPage() {
   // Add-new row state
@@ -23,6 +26,20 @@ export default function SuperchainSetupPage() {
   const approveMutation = useApproveSuperchainAllowance(managerAddress)
   const { data: superchainRecipients } = useSuperchainRecipients(managerAddress)
   const setRecipientMutation = useSetSuperchainRecipient(managerAddress)
+  const { data: ownedVeNFTs } = useOwnedVeNFTs(managerAddress)
+  const { isApprovedForAll, approving, approveAll } = useVeNFTApproval(managerAddress)
+  const depositMutation = useDepositVeNFTs(managerAddress)
+  const [selectedIds, setSelectedIds] = useState<bigint[]>([])
+
+  const toggleSelect = (id: bigint) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const onDeposit = async () => {
+    if (selectedIds.length === 0) return
+    await depositMutation.mutateAsync({ tokenIds: selectedIds })
+    setSelectedIds([])
+  }
 
   const startAddNetwork = () => {
     setAddMode(true)
@@ -202,6 +219,54 @@ export default function SuperchainSetupPage() {
           <p className="text-sm text-muted-foreground">
             Populate full list of supported networks on Velodrome, with ability to add custom network.
           </p>
+        </CardContent>
+      </Card>
+
+      {/* Deposit veNFTs */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Deposit veNFTs into Manager</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="p-4 bg-muted/30 rounded-lg space-y-2">
+            <p className="text-sm font-mono">target: VeNFTManager ({managerAddress ?? "loading..."})</p>
+            <p className="text-sm font-mono">fn: depositVeNFTs(uint256[] tokenIds)</p>
+            <p className="text-xs text-muted-foreground">Your veNFTs:</p>
+            <div className="flex flex-wrap gap-2">
+              {(ownedVeNFTs ?? []).map((id) => (
+                <button
+                  key={id.toString()}
+                  onClick={() => toggleSelect(id)}
+                  className={`px-2 py-1 rounded border text-sm font-mono ${selectedIds.includes(id) ? "bg-primary text-primary-foreground" : "bg-background"}`}
+                >
+                  #{id.toString()}
+                </button>
+              ))}
+              {(ownedVeNFTs?.length ?? 0) === 0 && (
+                <span className="text-sm text-muted-foreground">No veNFTs in your wallet.</span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="text-sm">
+              {isApprovedForAll ? (
+                <span className="text-green-600">Approved for manager</span>
+              ) : (
+                <span className="text-orange-600">Approval required</span>
+              )}
+            </div>
+            <div className="flex gap-2">
+              {!isApprovedForAll && (
+                <Button size="sm" onClick={() => approveAll()} disabled={approving}>
+                  {approving ? "Approving..." : "Approve"}
+                </Button>
+              )}
+              <Button size="sm" onClick={onDeposit} disabled={!isApprovedForAll || selectedIds.length === 0 || depositMutation.isPending}>
+                {depositMutation.isPending ? "Depositing..." : `Deposit (${selectedIds.length})`}
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
     </div>

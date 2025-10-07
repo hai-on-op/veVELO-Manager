@@ -5,6 +5,7 @@ import { useAccount } from "wagmi"
 import { ManagerRoleBadge } from "@/components/manager-role-badge"
 import { useIsApproved } from "@/hooks/use-is-approved"
 import { useSuperchainRecipients } from "@/hooks/use-superchain-recipients"
+import { useManagedVeNFTs } from "@/hooks/use-managed-venfts"
 
 export default function OverviewPage() {
   const { address: connectedAddress } = useAccount()
@@ -12,6 +13,7 @@ export default function OverviewPage() {
   const { isApproved } = useIsApproved({ managerAddress })
   const { data: superchainRecipients } = useSuperchainRecipients(managerAddress)
   const hasRecipient = (superchainRecipients?.length ?? 0) > 0
+  const { data: managedVeNFTs, isLoading: loadingVeNFTs } = useManagedVeNFTs(managerAddress)
   return (
     <div className="container mx-auto px-6 py-6">
       <div className="grid gap-6">
@@ -44,24 +46,21 @@ export default function OverviewPage() {
             <CardTitle className="text-sm font-medium text-muted-foreground">veVELO NFTs (owned by Manager)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                <span className="font-medium">#12345</span>
-                <span className="text-sm text-muted-foreground">
-                  lock: 4y • auto-max • power: 500k • eligible: voting, bribes, rebases
-                </span>
+            {loadingVeNFTs && (
+              <div className="text-sm text-muted-foreground">Loading...</div>
+            )}
+            {!loadingVeNFTs && (managedVeNFTs?.length ?? 0) === 0 && (
+              <div className="text-sm text-muted-foreground">No veVELO NFTs found for manager.</div>
+            )}
+            {!loadingVeNFTs && managedVeNFTs && managedVeNFTs.map((id) => (
+              <div key={id.toString()} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-3">
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                  <span className="font-medium">#{id.toString()}</span>
+                  <span className="text-sm text-muted-foreground">owned by manager</span>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
-                <span className="font-medium">#67890</span>
-                <span className="text-sm text-muted-foreground">
-                  lock: 4y • auto-max • power: 500k • eligible: voting, bribes, rebases
-                </span>
-              </div>
-            </div>
+            ))}
           </CardContent>
         </Card>
 
