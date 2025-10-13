@@ -1,12 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useQueries } from "@tanstack/react-query"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { useContractConfig } from "@/hooks/use-contract-config"
+import { getEnvPublicClient } from "@/lib/rpc-client"
+import { fetchVeHasVotedThisEpoch } from "@/hooks/use-venft-epoch-voted"
+import { usePublicClient } from "wagmi"
+import { isAddress, type Address } from "viem"
 
 interface VoteEntry {
   tokenId: string
@@ -15,8 +20,46 @@ interface VoteEntry {
   status: "voted" | "not-voted"
 }
 
+// Parse a weight string like "50%" or "50" into a number (50). Returns null if invalid
+function parseWeight(value: string): number | null {
+  const trimmed = value.trim()
+  const match = trimmed.match(/^(-?\d+(?:\.\d+)?)%?$/)
+  if (!match) return null
+  const parsed = Number(match[1])
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+// Compute total weight across pools. Returns NaN if any weight is invalid
+function computeTotalWeight(pools: { address: string; weight: string }[]): number {
+  let total = 0
+  for (const pool of pools) {
+    const w = parseWeight(pool.weight)
+    if (w === null) return NaN
+    total += w
+  }
+  return total
+}
+
+function areAllAddressesValid(pools: { address: string; weight: string }[]): boolean {
+  return pools.length > 0 && pools.every((p) => isAddress(p.address))
+}
+
+function parseTokenIdToBigInt(value: string): bigint | undefined {
+  const numeric = value.trim().replace(/[^0-9]/g, "")
+  if (!numeric) return undefined
+  try {
+    return BigInt(numeric)
+  } catch {
+    return undefined
+  }
+}
+
 export default function VotePage() {
   const { config } = useContractConfig()
+  const wagmiClient = usePublicClient()
+  const envClient = getEnvPublicClient()
+  const client = envClient ?? wagmiClient
+  const voterAddress: Address | undefined = isAddress(config.voter) ? (config.voter as Address) : undefined
   const [voteEntries, setVoteEntries] = useState<VoteEntry[]>([
     {
       tokenId: "#12345",
@@ -35,9 +78,16 @@ export default function VotePage() {
     },
   ])
 
+  // Ensure every entry always has at least one pool by default
+  useEffect(() => {
+    setVoteEntries((prev) =>
+      prev.map((e) => (e.pools.length === 0 ? { ...e, pools: [{ address: "", weight: "0%" }] } : e)),
+    )
+  }, [])
+
   const addPool = (entryIndex: number) => {
     const newEntries = [...voteEntries]
-    newEntries[entryIndex].pools.push({ address: "0xPool", weight: "0%" })
+    newEntries[entryIndex].pools.push({ address: "", weight: "0%" })
     setVoteEntries(newEntries)
   }
 
@@ -46,6 +96,28 @@ export default function VotePage() {
     newEntries[entryIndex].pools[poolIndex][field] = value
     setVoteEntries(newEntries)
   }
+
+  const removePool = (entryIndex: number, poolIndex: number) => {
+    setVoteEntries((prev) => {
+      const newEntries = [...prev]
+      const pools = newEntries[entryIndex].pools
+      if (pools.length <= 1) return newEntries
+      newEntries[entryIndex].pools = pools.filter((_, i) => i !== poolIndex)
+      return newEntries
+    })
+  }
+
+  const votedQueries = useQueries({
+    queries: voteEntries.map((entry) => {
+      const tokenId = parseTokenIdToBigInt(entry.tokenId)
+      return {
+        queryKey: ["veVotedThisEpoch", voterAddress, tokenId?.toString()],
+        enabled: !!client && !!voterAddress && typeof tokenId === "bigint",
+        queryFn: async () => fetchVeHasVotedThisEpoch(client!, voterAddress as Address, tokenId as bigint),
+        staleTime: 15000,
+      }
+    }),
+  })
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -62,7 +134,24 @@ export default function VotePage() {
       </Card>
 
       {/* Vote Entries */}
-      {voteEntries.map((entry, entryIndex) => (
+      {voteEntries.map((entry, entryIndex) => {
+        const hasVotedThisEpoch = votedQueries[entryIndex]?.data?.hasVotedThisEpoch ?? false
+        const computedTotal = computeTotalWeight(entry.pools)
+        const allAddressesValid = areAllAddressesValid(entry.pools)
+        const allWeightsParsable = entry.pools.length > 0 && entry.pools.every((p) => parseWeight(p.weight) !== null)
+        const totalIs100 = Number.isFinite(computedTotal) && Math.abs(computedTotal - 100) < 1e-6
+        const canVoteInputs = allAddressesValid && allWeightsParsable && totalIs100
+        const canVote = canVoteInputs && !hasVotedThisEpoch
+
+        const errors: string[] = []
+        if (hasVotedThisEpoch) errors.push("Already voted this epoch.")
+        if (entry.pools.length === 0) errors.push("Add at least one pool.")
+        if (!allAddressesValid) errors.push("All pools must be valid Ethereum addresses.")
+        if (!allWeightsParsable) errors.push("All weights must be numeric, e.g. 50 or 50%.")
+        if (!(Number.isFinite(computedTotal) && Math.abs(computedTotal - 100) < 1e-6))
+          errors.push("Total weight must equal 100%.")
+
+        return (
         <Card key={entry.tokenId}>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -77,8 +166,8 @@ export default function VotePage() {
                   }}
                   className="w-24 font-mono text-sm"
                 />
-                <Badge variant={entry.status === "voted" ? "default" : "secondary"}>
-                  {entry.status === "voted" ? "Voted" : "Not voted"}
+                <Badge variant={hasVotedThisEpoch ? "default" : "secondary"}>
+                  {hasVotedThisEpoch ? "Voted" : "Not voted"}
                 </Badge>
               </div>
             </div>
@@ -108,7 +197,16 @@ export default function VotePage() {
                   onChange={(e) => updatePool(entryIndex, poolIndex, "weight", e.target.value)}
                   className="font-mono text-sm"
                 />
-                <div></div>
+                <div className="flex justify-end">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removePool(entryIndex, poolIndex)}
+                    disabled={entry.pools.length <= 1}
+                  >
+                    Remove
+                  </Button>
+                </div>
               </div>
             ))}
 
@@ -116,17 +214,31 @@ export default function VotePage() {
               <Button variant="ghost" size="sm" onClick={() => addPool(entryIndex)}>
                 + Add pool
               </Button>
-              <div className="text-sm font-medium">Total: {entry.totalWeight}%</div>
+              <div className="text-sm font-medium">
+                Total: {Number.isFinite(computedTotal) ? `${Number(computedTotal.toFixed(2))}%` : "—"}
+              </div>
             </div>
 
+            {!canVote && (
+              <div className="text-sm text-destructive space-y-1">
+                {errors.map((err, i) => (
+                  <p key={i}>{err}</p>
+                ))}
+              </div>
+            )}
+
             <div className="flex justify-end">
-              <Button variant={entry.status === "voted" ? "secondary" : "default"} disabled={entry.status === "voted"}>
-                {entry.status === "voted" ? "Voted" : "Vote"}
+              <Button
+                variant={hasVotedThisEpoch ? "secondary" : "default"}
+                disabled={hasVotedThisEpoch || !canVote}
+              >
+                {hasVotedThisEpoch ? "Voted" : "Vote"}
               </Button>
             </div>
           </CardContent>
         </Card>
-      ))}
+        )
+      })}
 
       {/* Footer Note */}
       <Card>
