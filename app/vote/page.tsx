@@ -12,6 +12,8 @@ import { getEnvPublicClient } from "@/lib/rpc-client"
 import { fetchVeHasVotedThisEpoch } from "@/hooks/use-venft-epoch-voted"
 import { usePublicClient } from "wagmi"
 import { isAddress, type Address } from "viem"
+import { useVeNFTVote } from "@/hooks/use-venft-vote"
+import { toast } from "@/hooks/use-toast"
 
 interface VoteEntry {
   tokenId: string
@@ -228,12 +230,11 @@ export default function VotePage() {
             )}
 
             <div className="flex justify-end">
-              <Button
-                variant={hasVotedThisEpoch ? "secondary" : "default"}
+              <VoteButton
                 disabled={hasVotedThisEpoch || !canVote}
-              >
-                {hasVotedThisEpoch ? "Voted" : "Vote"}
-              </Button>
+                entry={entry}
+                managerAddress={config.contracts.veNFTManager}
+              />
             </div>
           </CardContent>
         </Card>
@@ -247,5 +248,50 @@ export default function VotePage() {
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+function VoteButton({
+  disabled,
+  entry,
+  managerAddress,
+}: {
+  disabled: boolean
+  entry: { tokenId: string; pools: { address: string; weight: string }[] }
+  managerAddress?: `0x${string}`
+}) {
+  const { mutateAsync, isPending } = useVeNFTVote(managerAddress)
+
+  const handleClick = async () => {
+    if (disabled) return
+    const tokenId = parseTokenIdToBigInt(entry.tokenId)
+    if (typeof tokenId !== "bigint") return
+
+    const poolVote = entry.pools.map((p) => p.address as `0x${string}`)
+    const weights = entry.pools.map((p) => BigInt(Math.round((parseWeight(p.weight) ?? 0) * 1)))
+    // weights are integer percentages; adjust here if contract expects different scale
+
+    console.log(tokenId, poolVote, weights)
+
+    try {
+      const th = await mutateAsync({ tokenId, poolVote, weights })
+      // eslint-disable-next-line no-console
+      console.log("vote tx:", th)
+      toast({ title: "Vote submitted", description: th })
+    } catch (err: any) {
+      // eslint-disable-next-line no-console
+      console.error("vote error", err)
+      toast({ title: "Vote failed", description: err?.shortMessage ?? err?.message ?? String(err) })
+    }
+  }
+
+  return (
+    <Button
+      variant={disabled ? "secondary" : "default"}
+      disabled={disabled || isPending}
+      onClick={handleClick}
+    >
+      {isPending ? "Voting..." : disabled ? "Voted" : "Vote"}
+    </Button>
   )
 }
