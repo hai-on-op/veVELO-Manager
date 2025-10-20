@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge"
 import { useManagedVeNFTs } from "@/hooks/use-managed-venfts"
 import { useContractConfig } from "@/hooks/use-contract-config"
 import { useVeNFTSugarById } from "@/hooks/use-venft-sugar"
+import { isAddress } from "viem"
+import { ManualBribeClaimForm } from "@/components/manual-claim-bribes"
 
 interface RewardEntry {
   tokenId: string
@@ -45,6 +47,9 @@ export default function ClaimRewardsPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
+      {/* Manual ClaimBribes */}
+      <ManualBribeClaimForm managerAddress={managerAddress} />
+
       {/* Contract Info */}
       <Card>
         <CardContent className="pt-6">
@@ -149,3 +154,4 @@ function VeNFTSugarLogger({
 
   return null
 }
+
