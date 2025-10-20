@@ -1,0 +1,37 @@
+[
+  {
+    "type": "function",
+    "stateMutability": "view",
+    "name": "rewardsByAddress",
+    "inputs": [
+      { "name": "_venft_id", "type": "uint256" },
+      { "name": "_pool", "type": "address" }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple[]",
+        "components": [
+          { "name": "venft_id", "type": "uint256" },
+          { "name": "lp", "type": "address" },
+          { "name": "amount", "type": "uint256" },
+          { "name": "token", "type": "address" },
+          { "name": "fee", "type": "address" },
+          { "name": "bribe", "type": "address" }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "function",
+    "stateMutability": "view",
+    "name": "forRoot",
+    "inputs": [
+      { "name": "_root_pool", "type": "address" }
+    ],
+    "outputs": [
+      { "name": "", "type": "address[3]" }
+    ]
+  }
+]
+
