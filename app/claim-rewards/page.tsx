@@ -11,6 +11,8 @@ import { useContractConfig } from "@/hooks/use-contract-config"
 import { useVeNFTSugarById } from "@/hooks/use-venft-sugar"
 import { isAddress } from "viem"
 import { ManualBribeClaimForm } from "@/components/manual-claim-bribes"
+import { RewardsByAddressTester } from "@/components/rewards-tester"
+import { RewardsListTester } from "@/components/rewards-list-tester"
 
 interface RewardEntry {
   tokenId: string
@@ -49,6 +51,12 @@ export default function ClaimRewardsPage() {
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Manual ClaimBribes */}
       <ManualBribeClaimForm managerAddress={managerAddress} />
+
+      {/* Rewards Tester */}
+      <RewardsByAddressTester />
+
+      {/* Rewards List Tester */}
+      <RewardsListTester />
 
       {/* Contract Info */}
       <Card>

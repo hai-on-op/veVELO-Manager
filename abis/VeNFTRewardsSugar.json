@@ -25,6 +25,30 @@
   {
     "type": "function",
     "stateMutability": "view",
+    "name": "rewards",
+    "inputs": [
+      { "name": "_limit", "type": "uint256" },
+      { "name": "_offset", "type": "uint256" },
+      { "name": "_venft_id", "type": "uint256" }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple[]",
+        "components": [
+          { "name": "venft_id", "type": "uint256" },
+          { "name": "lp", "type": "address" },
+          { "name": "amount", "type": "uint256" },
+          { "name": "token", "type": "address" },
+          { "name": "fee", "type": "address" },
+          { "name": "bribe", "type": "address" }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "function",
+    "stateMutability": "view",
     "name": "forRoot",
     "inputs": [
       { "name": "_root_pool", "type": "address" }
