@@ -35,7 +35,7 @@ export const CHAIN_CONFIGS: ChainConfig[] = [
     },
     isRootChain: true,
   },
-  {
+  /*{
     chainId: 8453,
     name: 'Base',
     rpcUrl: alchemyRpc(8453, 'https://mainnet.base.org'),
@@ -46,7 +46,7 @@ export const CHAIN_CONFIGS: ChainConfig[] = [
       relaySugar: '0x3dd0849D66DBd63D06f11442502e200601c50790',
     },
     isRootChain: true,
-  },
+  },*/
   {
     chainId: 34443,
     name: 'Mode',

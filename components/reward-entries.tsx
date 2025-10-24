@@ -10,6 +10,7 @@ import { useRewardsWithPools } from "@/hooks/use-rewards-with-pools";
 import { useRewardsWithPoolsQuery } from "@/hooks/use-rewards-with-pools-query";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAmount } from "@/sugar-sdk/utils/format";
+import { useClaimRewards } from "@/hooks/use-claim-rewards";
 
 type RewardEntry = {
   tokenId: string;
@@ -18,9 +19,11 @@ type RewardEntry = {
 };
 
 export default function RewardEntries({
+  managerAddress,
   sugarAddress,
   managedTokenIds,
 }: {
+  managerAddress?: `0x${string}`;
   sugarAddress?: `0x${string}`;
   managedTokenIds?: readonly bigint[] | null;
 }) {
@@ -81,12 +84,7 @@ export default function RewardEntries({
             <div className="flex items-center justify-between gap-3">
               <LoggerButton tokenIdDisplay={entry.tokenId} />
               <div className="flex justify-end">
-                <Button
-                  variant={entry.status === "claimed" ? "secondary" : "default"}
-                  disabled={entry.status === "claimed"}
-                >
-                  {entry.status === "claimed" ? "Claimed" : "Claim"}
-                </Button>
+                <ClaimButton managerAddress={managerAddress} tokenIdDisplay={entry.tokenId} />
               </div>
             </div>
           </CardContent>
@@ -284,5 +282,77 @@ function RewardsData({ tokenIdDisplay }: { tokenIdDisplay: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function ClaimButton({ managerAddress, tokenIdDisplay }: { managerAddress?: `0x${string}`; tokenIdDisplay: string }) {
+  const id = parseTokenIdToBigInt(tokenIdDisplay);
+  const { data } = useRewardsWithPoolsQuery(id);
+  const { mutateAsync, isPending } = useClaimRewards();
+  const [justClaimed, setJustClaimed] = useState(false);
+
+  const prepareClaim = () => {
+    if (!data || typeof id !== "bigint") return { bribes: [] as `0x${string}`[], tokens: [] as `0x${string}`[][] };
+
+    // Build claim arrays: for Optimism (10) use fee/bribe directly; for others use root mapping if present
+    const bribes: `0x${string}`[] = [];
+    const tokens: `0x${string}`[][] = [];
+
+    data.chainResults
+      .filter((c) => c.success && (c.rewards?.length || 0) > 0)
+      .forEach((chain) => {
+        const isOptimism = chain.chainId === 10;
+        const groupedByRewardContract = new Map<string, Set<`0x${string}`>>();
+
+        (chain.rewards || []).forEach((r) => {
+          const pool = r.poolDetails;
+          const feeContract = isOptimism ? r.feeAddress : pool?.rootRewards?.fee || r.feeAddress;
+          const bribeContract = isOptimism ? r.bribeAddress : pool?.rootRewards?.bribe || r.bribeAddress;
+
+          // Add fee reward token under fee contract
+          if (feeContract && feeContract !== "0x0000000000000000000000000000000000000000") {
+            const key = feeContract.toLowerCase();
+            if (!groupedByRewardContract.has(key)) groupedByRewardContract.set(key, new Set());
+            groupedByRewardContract.get(key)!.add(r.tokenAddress as `0x${string}`);
+          }
+          // Add bribe reward token under bribe contract
+          if (bribeContract && bribeContract !== "0x0000000000000000000000000000000000000000") {
+            const key = bribeContract.toLowerCase();
+            if (!groupedByRewardContract.has(key)) groupedByRewardContract.set(key, new Set());
+            groupedByRewardContract.get(key)!.add(r.tokenAddress as `0x${string}`);
+          }
+        });
+
+        // Push into arrays in stable order
+        Array.from(groupedByRewardContract.entries()).forEach(([contract, tokenSet]) => {
+          bribes.push(contract as `0x${string}`);
+          tokens.push(Array.from(tokenSet));
+        });
+      });
+
+    return { bribes, tokens };
+  };
+
+  return (
+    <Button
+      variant={isPending ? "secondary" : justClaimed ? "secondary" : "default"}
+      disabled={!managerAddress || typeof id !== "bigint" || isPending}
+      onClick={async () => {
+        if (!managerAddress || typeof id !== "bigint") return;
+        const { bribes, tokens } = prepareClaim();
+        // eslint-disable-next-line no-console
+        console.log("Claim inputs:", { bribes, tokens, tokenId: id.toString() });
+        try {
+          await mutateAsync({ managerAddress, tokenId: id, bribeContracts: bribes, tokens });
+          setJustClaimed(true);
+          setTimeout(() => setJustClaimed(false), 2500);
+        } catch (e) {
+          // eslint-disable-next-line no-console
+          console.error("Claim error", e);
+        }
+      }}
+    >
+      {isPending ? "Claiming..." : justClaimed ? "Claimed!" : "Claim"}
+    </Button>
   );
 }

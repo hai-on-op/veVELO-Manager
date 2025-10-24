@@ -45,7 +45,7 @@ export default function ClaimRewardsPage() {
       </Card>
 
       {/* Reward Entries */}
-      <RewardEntries sugarAddress={sugarAddress} managedTokenIds={managedTokenIds ?? undefined} />
+      <RewardEntries managerAddress={managerAddress} sugarAddress={sugarAddress} managedTokenIds={managedTokenIds ?? undefined} />
 
       {/* Footer Note */}
       <Card>
