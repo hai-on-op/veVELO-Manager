@@ -14,6 +14,7 @@ import { usePublicClient } from "wagmi"
 import { isAddress, type Address } from "viem"
 import { useVeNFTVote } from "@/hooks/use-venft-vote"
 import { toast } from "@/hooks/use-toast"
+import { useManagedVeNFTs } from "@/hooks/use-managed-venfts"
 
 interface VoteEntry {
   tokenId: string
@@ -62,30 +63,33 @@ export default function VotePage() {
   const envClient = getEnvPublicClient()
   const client = envClient ?? wagmiClient
   const voterAddress: Address | undefined = isAddress(config.voter) ? (config.voter as Address) : undefined
-  const [voteEntries, setVoteEntries] = useState<VoteEntry[]>([
-    {
-      tokenId: "#12345",
-      pools: [
-        { address: "0xPoolA", weight: "50%" },
-        { address: "0xPoolB", weight: "50%" },
-      ],
-      totalWeight: 100,
-      status: "voted",
-    },
-    {
-      tokenId: "#67890",
-      pools: [{ address: "0xPoolA", weight: "100%" }],
-      totalWeight: 100,
-      status: "not-voted",
-    },
-  ])
+  const { data: managedTokenIds, isLoading: isLoadingNFTs } = useManagedVeNFTs(config.contracts.veNFTManager)
+  const [voteEntries, setVoteEntries] = useState<VoteEntry[]>([])
+
+  // Initialize vote entries from managed NFTs
+  useEffect(() => {
+    if (managedTokenIds && managedTokenIds.length > 0) {
+      setVoteEntries((prev) => {
+        // Only initialize if we don't have entries yet or if the managed tokens changed
+        if (prev.length === 0) {
+          return managedTokenIds.map((tokenId) => ({
+            tokenId: tokenId.toString(),
+            pools: [{ address: "", weight: "100%" }],
+            totalWeight: 100,
+            status: "not-voted" as const,
+          }))
+        }
+        return prev
+      })
+    }
+  }, [managedTokenIds])
 
   // Ensure every entry always has at least one pool by default
   useEffect(() => {
     setVoteEntries((prev) =>
-      prev.map((e) => (e.pools.length === 0 ? { ...e, pools: [{ address: "", weight: "0%" }] } : e)),
+      prev.map((e) => (e.pools.length === 0 ? { ...e, pools: [{ address: "", weight: "100%" }] } : e)),
     )
-  }, [])
+  }, [voteEntries.length])
 
   const addPool = (entryIndex: number) => {
     const newEntries = [...voteEntries]
@@ -135,6 +139,24 @@ export default function VotePage() {
         </CardContent>
       </Card>
 
+      {/* Loading State */}
+      {isLoadingNFTs && (
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-sm text-muted-foreground">Loading managed veNFTs...</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Empty State */}
+      {!isLoadingNFTs && voteEntries.length === 0 && (
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-sm text-muted-foreground">No managed veNFTs found in the contract.</p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Vote Entries */}
       {voteEntries.map((entry, entryIndex) => {
         const hasVotedThisEpoch = votedQueries[entryIndex]?.data?.hasVotedThisEpoch ?? false
@@ -173,12 +195,6 @@ export default function VotePage() {
                 </Badge>
               </div>
             </div>
-            {entry.tokenId === "#12345" && (
-              <p className="text-sm text-muted-foreground">lock: 4y • auto-max • power: 500k</p>
-            )}
-            {entry.tokenId === "#67890" && (
-              <p className="text-sm text-muted-foreground">lock: 4y • auto-max • power: 500k</p>
-            )}
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-3 gap-4 text-sm font-medium text-muted-foreground">
@@ -242,11 +258,15 @@ export default function VotePage() {
       })}
 
       {/* Footer Note */}
-      <Card>
-        <CardContent className="pt-6">
-          <p className="text-sm text-muted-foreground">Populate full list of all veNFTs held in the contract.</p>
-        </CardContent>
-      </Card>
+      {voteEntries.length > 0 && (
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-sm text-muted-foreground">
+              Showing {voteEntries.length} managed veNFT{voteEntries.length !== 1 ? "s" : ""} from the contract.
+            </p>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

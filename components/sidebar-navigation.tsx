@@ -15,7 +15,7 @@ const navigationItems = [
   { href: "/claim-rebases", label: "Claim & Lock Rebases", description: "Claim & lock rebases" },
   { href: "/transfer-sweep", label: "Transfer / Sweep", description: "Move assets to EOA" },
   { href: "/contracts", label: "Contracts", description: "Contract addresses & selectors" },
-  { href: "/transaction-builder", label: "Transaction Builder", description: "Build & submit transactions" },
+  /*{ href: "/transaction-builder", label: "Transaction Builder", description: "Build & submit transactions" },*/
 ]
 
 export function SidebarNavigation() {

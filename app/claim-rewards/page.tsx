@@ -26,13 +26,13 @@ export default function ClaimRewardsPage() {
       {/* Manual ClaimBribes */}
       <ManualBribeClaimForm managerAddress={managerAddress} />
 
-      {/* Rewards Tester */}
+      {/* Rewards Tester 
       <RewardsByAddressTester />
 
-      {/* Rewards List Tester */}
-      <RewardsListTester />
+     Rewards List Tester 
+      <RewardsListTester /> */}
 
-      {/* Contract Info */}
+      {/* Contract Info 
       <Card>
         <CardContent className="pt-6">
           <div className="space-y-2">
@@ -42,7 +42,7 @@ export default function ClaimRewardsPage() {
             </p>
           </div>
         </CardContent>
-      </Card>
+      </Card>*/}
 
       {/* Reward Entries */}
       <RewardEntries managerAddress={managerAddress} sugarAddress={sugarAddress} managedTokenIds={managedTokenIds ?? undefined} />

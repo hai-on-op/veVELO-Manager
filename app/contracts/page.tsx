@@ -1,40 +1,60 @@
 "use client"
 
-import { useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Settings } from "lucide-react"
 import { useContractConfig } from "@/hooks/use-contract-config"
-import { ContractSetupModal } from "@/components/contract-setup-modal"
+import { useManagerContracts } from "@/hooks/use-manager-contracts"
 
 export default function ContractsPage() {
   const { config, isDefault } = useContractConfig()
-  const [showSetup, setShowSetup] = useState(false)
+  const {
+    veNFT,
+    voter,
+    rewardsDistributor,
+    rootVotingRewardsFactory,
+    rootMessageBridge,
+    weth,
+    secondaryManager,
+    tertiaryManager,
+    managerAddress,
+  } = useManagerContracts()
 
   const contracts = [
     {
+      name: "VeNFT Manager",
+      address: managerAddress || "Not configured",
+    },
+    {
+      name: "VE NFT",
+      address: veNFT || "Loading...",
+    },
+    {
       name: "Voter",
-      address: config.voter,
-      functions: [
-        { name: "vote(uint256,address[],int256[])", selector: "0x7ac09bf7" },
-        { name: "claimBribes(address[],address[][],uint256)", selector: "0x7715ee75" },
-      ],
+      address: voter || "Loading...",
     },
     {
-      name: "RewardsDistributor",
-      address: config.rewardsDistributor,
-      functions: [{ name: "claim(uint256)", selector: "0x379607f5" }],
+      name: "Rewards Distributor",
+      address: rewardsDistributor || "Loading...",
     },
     {
-      name: "RootVotingRewardsFactory",
-      address: config.rootVotingRewardsFactory,
-      functions: [{ name: "setRecipient(bytes32,address)", selector: "0xdd6e7b0c" }],
+      name: "Root Voting Rewards Factory",
+      address: rootVotingRewardsFactory || "Loading...",
     },
     {
-      name: "RootMessageBridge",
-      address: config.rootMessageBridge,
-      functions: [{ name: "approve(WETH, 0.01e18)", selector: "standard ERC20 approve" }],
+      name: "Root Message Bridge",
+      address: rootMessageBridge || "Loading...",
+    },
+    {
+      name: "WETH",
+      address: weth || "Loading...",
+    },
+    {
+      name: "Secondary Manager",
+      address: secondaryManager || "Loading...",
+    },
+    {
+      name: "Tertiary Manager",
+      address: tertiaryManager || "Loading...",
     },
   ]
 
@@ -50,35 +70,23 @@ export default function ContractsPage() {
               </CardTitle>
               <p className="text-sm text-muted-foreground">Addresses & selectors ({config.network})</p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setShowSetup(true)}>
+            {/* <Button variant="outline" size="sm" onClick={() => setShowSetup(true)}>
               <Settings className="h-4 w-4 mr-2" />
               Setup
-            </Button>
+            </Button> */}
           </div>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-4">
           {contracts.map((contract) => (
-            <div key={contract.name} className="space-y-3">
-              <div className="flex items-center gap-2">
-                <h3 className="font-semibold">{contract.name}</h3>
-                <span className="font-mono text-sm text-muted-foreground">{contract.address}</span>
-              </div>
-              <div className="ml-4 space-y-2">
-                {contract.functions.map((func, index) => (
-                  <div key={index} className="flex items-center gap-2 text-sm">
-                    <span className="text-muted-foreground">•</span>
-                    <span className="font-mono">{func.name}</span>
-                    <span className="text-muted-foreground">............</span>
-                    <span className="font-mono text-muted-foreground">{func.selector}</span>
-                  </div>
-                ))}
-              </div>
+            <div key={contract.name} className="flex items-center justify-between py-2 border-b last:border-0">
+              <h3 className="font-semibold">{contract.name}</h3>
+              <span className="font-mono text-sm text-muted-foreground">{contract.address}</span>
             </div>
           ))}
         </CardContent>
       </Card>
 
-      <ContractSetupModal open={showSetup} onOpenChange={setShowSetup} />
+      {/* <ContractSetupModal open={showSetup} onOpenChange={setShowSetup} /> */}
     </div>
   )
 }

@@ -66,11 +66,11 @@ export default function RewardEntries({
                   className="w-24 font-mono text-sm"
                 />
               </div>
-              <Badge
+              {/*<Badge
                 variant={entry.status === "claimed" ? "secondary" : "default"}
               >
                 {entry.status === "claimed" ? "Claimed" : "Unclaimed"}
-              </Badge>
+              </Badge>*/}
             </div>
           </CardHeader>
           <CardContent className="space-y-4">

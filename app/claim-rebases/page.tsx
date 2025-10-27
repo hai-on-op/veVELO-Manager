@@ -79,7 +79,7 @@ export default function ClaimRebasesPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Contract Info */}
+      {/* Contract Info 
       <Card>
         <CardContent className="pt-6">
           <div className="space-y-2">
@@ -87,9 +87,9 @@ export default function ClaimRebasesPage() {
             <p className="text-sm text-muted-foreground">fn: claimAndLockRebases(uint256[] tokenIds)</p>
           </div>
         </CardContent>
-      </Card>
+      </Card>*/}
 
-      {/* Manual override */}
+      {/* Manual override
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Manual tokenIds (optional)</CardTitle>
@@ -103,7 +103,7 @@ export default function ClaimRebasesPage() {
           />
           <div className="text-xs text-muted-foreground">Leave empty to use all managed veNFTs.</div>
         </CardContent>
-      </Card>
+      </Card> */}
 
       {/* Managed IDs list */}
       <Card>
